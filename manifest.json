@@ -1,0 +1,17 @@
+{
+  "name": "MPP Learning Hub — IIT KGP",
+  "short_name": "MPP Hub",
+  "description": "Science-backed MPP Self-Study OS with Adaptive Calendar, FSRS Active Recall & Cloud Sync.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0056D2",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
