@@ -470,7 +470,21 @@
             <p class="text-xs text-slate-600 mt-0.5">Anchored to your start date (default <strong>Dec 30, 2026</strong>). Every leave day or exam break you add automatically pushes all upcoming modules &amp; recall dates forward with zero manual re-planning.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button id="btnExportIcs" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">📅 Export .ics Calendar</button>
+            <button id="btnGoogleCalDaily" type="button" class="px-3 py-1.5 rounded-lg text-white text-xs font-semibold transition" style="background-color: var(--accent);">🔔 1-Tap Daily Google Cal Alarm</button>
+            <button id="btnExportIcs" type="button" class="px-3 py-1.5 rounded-lg border ed-surface text-xs font-semibold transition">📅 Export .ics Calendar</button>
+          </div>
+        </div>
+
+        <!-- In-App Daily Study & Revision Notifications -->
+        <div class="p-3 rounded-lg border ed-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+          <div class="space-y-0.5">
+            <p class="font-bold">In-App Daily Lecture &amp; Revision Reminders</p>
+            <p class="text-[11px]" style="color: var(--text-3);">Pings you when the app is open; for guaranteed lock-screen alarms while closed, tap <strong>1-Tap Daily Google Cal Alarm</strong> above.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <input id="dailyReminderTime" type="time" value="09:00" class="px-2 py-1 rounded border text-xs font-mono-ed bg-white" />
+            <button id="btnToggleAppNotif" type="button" class="px-2.5 py-1.5 rounded-md border ed-surface text-xs font-semibold">🔔 Enable Alerts</button>
+            <button id="btnTestAppNotif" type="button" class="px-2.5 py-1.5 rounded-md border ed-surface text-xs font-medium">Test</button>
           </div>
         </div>
 
@@ -2885,11 +2899,14 @@
     // =========================================================================
 
     const INTUITIVE_PRIMERS = {
-      1: { title: "3Blue1Brown: Essence of Calculus (Ch 1–4, ~17m each)", desc: "Watch the embedded visual explainer below first with zero note-taking so derivatives, logs, and marginal change click intuitively before NPTEL Lecture 1.", url: "https://www.youtube.com/watch?v=WUvTyaaNkzM", hasEmbed: true },
-      2: { title: "3Blue1Brown: Essence of Linear Algebra (Ch 1–5)", desc: "Watch the embedded geometric explainer first (no notes) so vectors, transformations, and projections feel intuitive before MIT 18.06SC.", url: "https://www.youtube.com/watch?v=fNk_zzaMoSs", hasEmbed: true },
-      4: { title: "ExcelIsFun: Power Query Visual Walkthrough (Video 1)", desc: "Watch the embedded intro video first and follow one live CSV import before grinding the full 19-video class.", url: "https://www.youtube.com/watch?v=Kr5JFAq1aPQ", hasEmbed: true },
-      13: { title: "Nick Huntington-Klein: The Effect — Causal Diagrams Intro", desc: "Watch the embedded visual intro to DAGs and selection bias before opening the regression chapters.", url: "https://www.youtube.com/watch?v=yNaCudDVTkY", hasEmbed: true },
-      26: { title: "Andrej Karpathy: Deep Dive into LLMs (Intuition Pass)", desc: "Watch the embedded intuition walkthrough first (no notes) before building your MoHFW RAG notebook.", url: "https://www.youtube.com/watch?v=7xTGNNLPyMI", hasEmbed: true }
+      1: { title: "3Blue1Brown: Essence of Calculus — Watch Ch 1–4 (~65 min, not full 12)", desc: "Start with Ch 1–4 (derivatives, chain rule, exponentials/logs) with zero note-taking so intuition clicks before NPTEL Lecture 1. The full playlist is embedded below.", url: "https://www.youtube.com/playlist?list=PLZHQObOWTQDMsr9K-rj53DwVRMYO3t5Yr", ytId: "WUvTyaaNkzM", playlistId: "PLZHQObOWTQDMsr9K-rj53DwVRMYO3t5Yr", linkLabel: "Open Full Calculus Playlist on YouTube ↗", hasEmbed: true },
+      2: { title: "3Blue1Brown: Essence of Linear Algebra — Watch Ch 1–5 (~55 min)", desc: "Watch Ch 1–5 (vectors, span, linear transformations, matrices) with zero notes before starting MIT 18.06SC. Full playlist embedded below.", url: "https://www.youtube.com/playlist?list=PLZHQObOWTQDPD3MizzM2xVFitgF8hE_ab", ytId: "fNk_zzaMoSs", playlistId: "PLZHQObOWTQDPD3MizzM2xVFitgF8hE_ab", linkLabel: "Open Full Linear Algebra Playlist ↗", hasEmbed: true },
+      4: { title: "ExcelIsFun: Power Query Free Class (Video 1 Intro)", desc: "Watch Video 1 embedded below and replicate 1 CSV import live in Excel before working through all 19 lessons.", url: "https://www.youtube.com/watch?v=Kr5JFAq1aPQ", ytId: "Kr5JFAq1aPQ", playlistId: "", linkLabel: "Open ExcelIsFun Video on YouTube ↗", hasEmbed: true },
+      10: { title: "StatQuest: Statistics Fundamentals — Watch First 4 Videos (~25 min)", desc: "Before NPTEL Prof. Somesh Kumar, watch Josh Starmer's short visual explainers on histograms, distributions, and probability in the embedded playlist below.", url: "https://www.youtube.com/playlist?list=PLblh5JKOoLUK0FLuzwntyYI10UQFUhsY9", ytId: "qBigTkBLU6g", playlistId: "PLblh5JKOoLUK0FLuzwntyYI10UQFUhsY9", linkLabel: "Open Full StatQuest Stats Playlist ↗", hasEmbed: true },
+      11: { title: "StatQuest: Sampling, Variance & Confidence Intervals (3 Videos)", desc: "Skim StatQuest's visual intuition on sampling & standard error in the embedded playlist before tackling Indian survey weights.", url: "https://www.youtube.com/playlist?list=PLblh5JKOoLUK0FLuzwntyYI10UQFUhsY9", ytId: "qBigTkBLU6g", playlistId: "PLblh5JKOoLUK0FLuzwntyYI10UQFUhsY9", linkLabel: "Open Full StatQuest Stats Playlist ↗", hasEmbed: true },
+      12: { title: "StatQuest: p-values, Hypothesis Testing & Power (4 Videos)", desc: "Watch StatQuest's p-value & statistical power explainers first so hypothesis testing feels concrete before NPTEL Weeks 9–12.", url: "https://www.youtube.com/playlist?list=PLblh5JKOoLUK0FLuzwntyYI10UQFUhsY9", ytId: "qBigTkBLU6g", playlistId: "PLblh5JKOoLUK0FLuzwntyYI10UQFUhsY9", linkLabel: "Open Full StatQuest Stats Playlist ↗", hasEmbed: true },
+      13: { title: "Nick Huntington-Klein: The Effect — Causal Diagrams Intro", desc: "Watch the embedded visual intro to DAGs and selection bias first, then use the full video index link for Ch 1–13.", url: "https://nickchk.com/theeffectvideos.html", ytId: "yNaCudDVTkY", playlistId: "", linkLabel: "Open Full 'The Effect' Video Series ↗", hasEmbed: true },
+      26: { title: "Andrej Karpathy: Deep Dive into LLMs + 3Blue1Brown Transformers", desc: "Watch Karpathy's intuition walkthrough embedded below (or 3Blue1Brown's Neural Networks playlist) before building your MoHFW RAG notebook.", url: "https://www.youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi", ytId: "7xTGNNLPyMI", playlistId: "", linkLabel: "Open 3Blue1Brown Deep Learning Playlist ↗", hasEmbed: true }
     };
 
     function getModulePrimer(m) {
@@ -2971,7 +2988,7 @@
       const pLink = document.getElementById("modalPrimerLink");
       if (primer.url) {
         pLink.href = primer.url;
-        pLink.textContent = (primer.hasEmbed ? "Watch Primer on YouTube ↗" : "Open Primer / Reference ↗");
+        pLink.textContent = primer.linkLabel || (primer.hasEmbed ? "Watch Primer on YouTube ↗" : "Open Primer / Reference ↗");
         pLinkWrap.classList.remove("hidden");
       } else {
         pLinkWrap.classList.add("hidden");
@@ -3047,12 +3064,15 @@
     }
 
     function updateModalVideo(m, st) {
-      const ytId = extractYoutubeId(st.customYtUrl) || m.ytId;
+      const primer = INTUITIVE_PRIMERS[m.id] || null;
+      const customId = extractYoutubeId(st.customYtUrl);
+      const ytId = customId || (primer && primer.ytId) || m.ytId;
+      const listParam = (!customId && primer && primer.playlistId) ? ("&list=" + primer.playlistId) : "";
       const wrap = document.getElementById("modalVideoPlayerWrap");
       const iframe = document.getElementById("modalVideoIframe");
       const notice = document.getElementById("modalNoVideoNotice");
       if (ytId) {
-        iframe.src = "https://www.youtube-nocookie.com/embed/" + ytId + "?rel=0";
+        iframe.src = "https://www.youtube-nocookie.com/embed/" + ytId + "?rel=0" + listParam;
         wrap.classList.remove("hidden");
         notice.classList.add("hidden");
       } else {
@@ -3137,14 +3157,17 @@
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
         "PRODID:-//MPP Master Learning OS//IIT KGP Parallel Track//EN",
-        "CALSCALE:GREGORIAN"
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH"
       ];
       const fmtIcsDate = iso => iso.replace(/-/g, "");
+      const nowStamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
       const pushAlarm = desc => {
+        lines.push("DTSTAMP:" + nowStamp);
         lines.push("BEGIN:VALARM");
         lines.push("ACTION:DISPLAY");
         lines.push("DESCRIPTION:" + desc.replace(/[\r\n,]/g, " "));
-        lines.push("TRIGGER:PT9H");
+        lines.push("TRIGGER:-PT15M");
         lines.push("END:VALARM");
       };
       MODULES.forEach(m => {
@@ -3207,7 +3230,7 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast("Exported .ics calendar! Open it on phone/laptop to import.");
+      showToast("Exported .ics! Import via calendar.google.com → Settings → Import (Android app only imports 1 event at a time).");
     }
 
     // =========================================================================
@@ -4407,6 +4430,131 @@
     if (getCloudCfg().token && getCloudCfg().gistId) {
       cloudPullAndMerge(true);
     }
+
+
+    // =========================================================================
+    // 10. IN-APP DAILY REMINDERS & 1-TAP GOOGLE CALENDAR DAILY ALARM
+    // =========================================================================
+    const NOTIF_CFG_KEY = "mpp_daily_notif_v1";
+    function getNotifCfg() {
+      try {
+        const raw = localStorage.getItem(NOTIF_CFG_KEY);
+        return raw ? JSON.parse(raw) : { enabled: false, time: "09:00", lastFiredDate: "" };
+      } catch (e) {
+        return { enabled: false, time: "09:00", lastFiredDate: "" };
+      }
+    }
+    function saveNotifCfg(cfg) {
+      try { localStorage.setItem(NOTIF_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+      syncNotifUI();
+    }
+    function syncNotifUI() {
+      const cfg = getNotifCfg();
+      const tEl = document.getElementById("dailyReminderTime");
+      const bEl = document.getElementById("btnToggleAppNotif");
+      if (tEl) tEl.value = cfg.time || "09:00";
+      if (bEl) {
+        bEl.textContent = cfg.enabled ? "🔔 Alerts On (" + cfg.time + ")" : "🔔 Enable Alerts";
+        bEl.style.borderColor = cfg.enabled ? "var(--ok)" : "var(--rule)";
+        bEl.style.color = cfg.enabled ? "var(--ok)" : "var(--text)";
+      }
+    }
+    function buildTodayReminderBody() {
+      const nextMod = MODULES.find(m => appState.modules[m.id].status !== "Done");
+      let dueCount = 0;
+      MODULES.forEach(m => {
+        const srs = computeSrsInfo(appState.modules[m.id]);
+        if (srs.status === "OVERDUE" || srs.status === "DUE TODAY") dueCount += 1;
+      });
+      const duePart = dueCount > 0 ? (dueCount + " Active Recall review(s) due first. ") : "";
+      if (!nextMod) return duePart + "All 35 modules complete — focus on Active Recall & Portfolio!";
+      const wf = getModuleWorkflow(nextMod, appState.modules[nextMod.id]);
+      return duePart + "Step " + nextMod.id + " (" + nextMod.title + "): " + wf.label;
+    }
+    async function sendAppNotification(title, body) {
+      if (!("Notification" in window)) {
+        showToast("Browser notifications aren't supported here — use 1-Tap Google Cal Alarm.");
+        return;
+      }
+      if (Notification.permission !== "granted") {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          showToast("Notifications blocked — allow notifications in browser site settings.");
+          return;
+        }
+      }
+      try {
+        if ("serviceWorker" in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg && reg.showNotification) {
+            await reg.showNotification(title, { body: body, icon: "./icon.svg", badge: "./icon.svg", tag: "mpp-daily-study" });
+            return;
+          }
+        }
+      } catch (e) {}
+      try { new Notification(title, { body: body }); } catch (e) {}
+    }
+
+    document.getElementById("btnToggleAppNotif").addEventListener("click", async () => {
+      const cfg = getNotifCfg();
+      const timeVal = document.getElementById("dailyReminderTime").value || "09:00";
+      if (!cfg.enabled) {
+        if ("Notification" in window && Notification.permission !== "granted") {
+          const perm = await Notification.requestPermission();
+          if (perm !== "granted") {
+            showToast("Please allow notifications when prompted (or use 1-Tap Google Cal Alarm).");
+            return;
+          }
+        }
+        saveNotifCfg({ enabled: true, time: timeVal, lastFiredDate: "" });
+        playStepSound();
+        showToast("🔔 In-app daily alerts enabled for " + timeVal + "!");
+      } else {
+        saveNotifCfg({ enabled: false, time: timeVal, lastFiredDate: cfg.lastFiredDate });
+        showToast("In-app daily alerts paused.");
+      }
+    });
+
+    document.getElementById("dailyReminderTime").addEventListener("change", e => {
+      const cfg = getNotifCfg();
+      cfg.time = e.target.value || "09:00";
+      saveNotifCfg(cfg);
+    });
+
+    document.getElementById("btnTestAppNotif").addEventListener("click", () => {
+      playStepSound();
+      sendAppNotification("MPP Learning Hub — Daily Study", buildTodayReminderBody());
+      showToast("Test notification sent!");
+    });
+
+    // 1-Tap Native Google Calendar Recurring Daily Alarm (Works directly on Android & iOS!)
+    document.getElementById("btnGoogleCalDaily").addEventListener("click", () => {
+      const timeVal = (document.getElementById("dailyReminderTime").value || "09:00").split(":");
+      const hh = (timeVal[0] || "09").padStart(2, "0");
+      const mm = (timeVal[1] || "00").padStart(2, "0");
+      const endH = String((Number(hh) + 1) % 24).padStart(2, "0");
+      const startDay = (appState.calendar.startDate || "2026-12-30").replace(/-/g, "");
+      const dates = startDay + "T" + hh + mm + "00/" + startDay + "T" + endH + mm + "00";
+      const title = encodeURIComponent("MPP Study Block & Active Recall (1.5h)");
+      const details = encodeURIComponent("Open MPP Learning Hub: https://aaryanrana-policy.github.io/mpp-hub/ — Follow your next stage & clear any due Active Recall cards.");
+      const url = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + title + "&dates=" + dates + "&recur=RRULE:FREQ=DAILY&details=" + details;
+      window.open(url, "_blank", "noopener,noreferrer");
+    });
+
+    // Check every 60s while app is open if daily reminder time has arrived
+    syncNotifUI();
+    setInterval(() => {
+      const cfg = getNotifCfg();
+      if (!cfg.enabled) return;
+      const now = new Date();
+      const curHHMM = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+      const today = getTodayISO();
+      if (curHHMM >= (cfg.time || "09:00") && cfg.lastFiredDate !== today) {
+        cfg.lastFiredDate = today;
+        saveNotifCfg(cfg);
+        sendAppNotification("MPP Learning Hub — Time to Study", buildTodayReminderBody());
+      }
+    }, 60000);
 
 
     if ("serviceWorker" in navigator && window.location.protocol === "https:") {
