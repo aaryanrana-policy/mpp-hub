@@ -1125,14 +1125,39 @@
     </div>
   </div>
 
-  <!-- ==================== RESET CONFIRMATION MODAL ==================== -->
-  <div id="resetModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4">
-      <h3 class="text-base font-bold text-slate-900">Reset Local Progress?</h3>
-      <p class="text-xs sm:text-sm text-slate-600">This will clear all local progress, calendar leaves, Q-E-C notes, doubts, and SRS history on this device back to initial defaults. Export a Sync Log first if you want a backup.</p>
-      <div class="flex justify-end gap-2">
-        <button id="btnCancelReset" type="button" class="px-3.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100">Cancel</button>
-        <button id="btnConfirmReset" type="button" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Yes, Reset</button>
+  <!-- ==================== RESET & TIME-MACHINE MODAL ==================== -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-lg max-w-lg w-full p-5 shadow-2xl border ed-rule space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2 pb-2 border-b ed-rule">
+        <div>
+          <h3 class="text-base font-bold">Time-Machine Undo &amp; Reset</h3>
+          <p class="text-xs mt-0.5" style="color: var(--text-3);">Roll back recent test clicks, rewind by 1 hour / 1 day, or jump to any saved date checkpoint. Syncs automatically to Cloud Vault.</p>
+        </div>
+        <button id="btnCancelReset" type="button" class="p-1 rounded hover:bg-slate-100 text-slate-500 font-bold text-base leading-none">✕</button>
+      </div>
+
+      <!-- Quick Time-Window Rollbacks -->
+      <div class="space-y-2">
+        <p class="font-mono-ed text-[10px] font-bold uppercase tracking-wider" style="color: var(--text-3);">Quick Rewind</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button id="btnUndoLastChange" type="button" class="px-3 py-2 rounded-md border ed-surface text-xs font-semibold hover:opacity-85 transition text-center">↩ Undo Last Step</button>
+          <button id="btnResetLastHour" type="button" class="px-3 py-2 rounded-md border ed-surface text-xs font-semibold hover:opacity-85 transition text-center">⏪ Reset Last 1 Hr</button>
+          <button id="btnResetLastDay" type="button" class="px-3 py-2 rounded-md border ed-surface text-xs font-semibold hover:opacity-85 transition text-center">📅 Reset Last 24 Hrs</button>
+        </div>
+      </div>
+
+      <!-- Reset to Specific Date / Checkpoint Dropdown -->
+      <div class="p-3.5 rounded-md border ed-subtle space-y-2.5">
+        <label for="snapshotSelect" class="block font-mono-ed text-[10px] font-bold uppercase tracking-wider" style="color: var(--text-3);">Reset To Specific Date &amp; Checkpoint</label>
+        <select id="snapshotSelect" class="w-full px-3 py-2 rounded-md border text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"></select>
+        <p id="snapshotPreviewText" class="text-xs" style="color: var(--text-2);">Select a checkpoint above to see what progress it restores.</p>
+        <button id="btnRestoreSnapshot" type="button" class="w-full px-3.5 py-2 rounded-md text-white text-xs font-semibold transition" style="background-color: var(--accent);">Restore Selected Checkpoint</button>
+      </div>
+
+      <!-- Full Factory Wipe -->
+      <div class="pt-3 border-t ed-rule flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <p class="text-[11px]" style="color: var(--text-3);">Need a completely clean 0% slate from Dec 30, 2026?</p>
+        <button id="btnConfirmReset" type="button" class="px-3.5 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0">Reset Everything to 0%</button>
       </div>
     </div>
   </div>
@@ -1454,6 +1479,7 @@
       } catch (e) {
         // Ignore storage quota errors in restricted environments
       }
+      if (typeof recordStateSnapshot === "function") recordStateSnapshot(appState);
       if (typeof scheduleCloudPush === "function") scheduleCloudPush();
     }
 
@@ -3849,8 +3875,9 @@
       reader.readAsText(file);
     });
 
-    // Reset Modal
+    // Reset & Time-Machine Modal
     document.getElementById("btnOpenResetModal").addEventListener("click", () => {
+      populateSnapshotDropdown();
       document.getElementById("resetModal").classList.remove("hidden");
     });
     document.getElementById("btnCancelReset").addEventListener("click", () => {
@@ -4555,6 +4582,174 @@
         sendAppNotification("MPP Learning Hub — Time to Study", buildTodayReminderBody());
       }
     }, 60000);
+
+
+    // =========================================================================
+    // 11. TIME-MACHINE SNAPSHOT HISTORY (DATE DROPDOWN + 1HR / 24HR REWIND)
+    // =========================================================================
+    const SNAPSHOT_KEY = "mpp_state_snapshots_v1";
+    let suppressSnapshotCapture = false;
+
+    function loadSnapshots() {
+      try {
+        const raw = localStorage.getItem(SNAPSHOT_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveSnapshots(arr) {
+      try {
+        localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(arr.slice(-60)));
+      } catch (e) {
+        try { localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(arr.slice(-20))); } catch (e2) {}
+      }
+    }
+
+    function summarizeState(stObj) {
+      let doneMods = 0, lecs = 0, primers = 0, mins = 0, activeSteps = [];
+      MODULES.forEach(m => {
+        const ms = stObj.modules && stObj.modules[m.id];
+        if (!ms) return;
+        if (ms.status === "Done") doneMods += 1;
+        else if (ms.status === "In Progress") activeSteps.push("Step " + m.id);
+        lecs += (ms.checkedLectures || []).length;
+        if (ms.chkPrimer) primers += 1;
+      });
+      if (stObj.studyMinutesByDay) {
+        Object.values(stObj.studyMinutesByDay).forEach(v => { mins += Number(v) || 0; });
+      }
+      const leaves = stObj.calendar && stObj.calendar.leaves ? Object.keys(stObj.calendar.leaves).length : 0;
+      const parts = [
+        doneMods + "/35 done",
+        lecs + " lec" + (lecs === 1 ? "" : "s")
+      ];
+      if (primers > 0) parts.push(primers + " primer" + (primers === 1 ? "" : "s"));
+      if (mins > 0) parts.push(mins + "m logged");
+      if (leaves > 0) parts.push(leaves + " leave" + (leaves === 1 ? "" : "s"));
+      if (activeSteps.length) parts.push(activeSteps.slice(0, 2).join(", "));
+      if (doneMods === 0 && lecs === 0 && primers === 0 && mins === 0 && leaves === 0) return "0/35 done · Clean 0% Start";
+      return parts.join(" · ");
+    }
+
+    function recordStateSnapshot(stObj, forceNew) {
+      if (suppressSnapshotCapture) return;
+      const snaps = loadSnapshots();
+      const nowMs = Date.now();
+      const summary = summarizeState(stObj);
+      const clone = JSON.parse(JSON.stringify(stObj));
+      const last = snaps[snaps.length - 1];
+      if (!forceNew && last && (nowMs - last.tsMs) < 15000 && last.summary === summary) {
+        last.snapshot = clone;
+        last.tsMs = nowMs;
+        last.tsISO = new Date(nowMs).toISOString();
+      } else {
+        snaps.push({
+          id: "snap_" + nowMs,
+          tsMs: nowMs,
+          tsISO: new Date(nowMs).toISOString(),
+          summary: summary,
+          snapshot: clone
+        });
+      }
+      saveSnapshots(snaps);
+    }
+
+    // Ensure an initial baseline snapshot exists right on load
+    if (loadSnapshots().length === 0) {
+      recordStateSnapshot(appState, true);
+    }
+
+    function formatSnapLabel(snap) {
+      const d = new Date(snap.tsMs);
+      const dateStr = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      const timeStr = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      return dateStr + ", " + timeStr + " — " + snap.summary;
+    }
+
+    function populateSnapshotDropdown() {
+      const sel = document.getElementById("snapshotSelect");
+      const preview = document.getElementById("snapshotPreviewText");
+      if (!sel) return;
+      const snaps = loadSnapshots().slice().reverse();
+      if (!snaps.length) {
+        sel.innerHTML = '<option value="">No checkpoints saved yet</option>';
+        if (preview) preview.textContent = "Make a change and checkpoints will appear here automatically.";
+        return;
+      }
+      sel.innerHTML = snaps.map((sn, idx) =>
+        '<option value="' + escapeHtml(sn.id) + '">' + (idx === 0 ? "[Current] " : "") + escapeHtml(formatSnapLabel(sn)) + '</option>'
+      ).join("");
+      if (snaps.length > 1) sel.selectedIndex = 1;
+      updateSnapshotPreview();
+    }
+
+    function updateSnapshotPreview() {
+      const sel = document.getElementById("snapshotSelect");
+      const preview = document.getElementById("snapshotPreviewText");
+      if (!sel || !preview) return;
+      const snaps = loadSnapshots();
+      const found = snaps.find(x => x.id === sel.value);
+      if (!found) {
+        preview.textContent = "Select a checkpoint to preview.";
+        return;
+      }
+      preview.textContent = "Restores state from " + new Date(found.tsMs).toLocaleString() + " (" + found.summary + ").";
+    }
+
+    function applyRestoredSnapshot(snapObj, labelMsg) {
+      suppressSnapshotCapture = true;
+      appState = JSON.parse(JSON.stringify(snapObj.snapshot));
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+      suppressSnapshotCapture = false;
+      recordStateSnapshot(appState, true);
+      if (typeof scheduleCloudPush === "function") scheduleCloudPush();
+      document.getElementById("resetModal").classList.add("hidden");
+      renderAll();
+      playStepSound();
+      showToast(labelMsg || "Restored checkpoint cleanly!");
+    }
+
+    document.getElementById("snapshotSelect").addEventListener("change", updateSnapshotPreview);
+
+    document.getElementById("btnRestoreSnapshot").addEventListener("click", () => {
+      const id = document.getElementById("snapshotSelect").value;
+      const found = loadSnapshots().find(x => x.id === id);
+      if (!found) { showToast("Pick a checkpoint first."); return; }
+      applyRestoredSnapshot(found, "Restored to " + formatSnapLabel(found));
+    });
+
+    document.getElementById("btnUndoLastChange").addEventListener("click", () => {
+      const snaps = loadSnapshots();
+      if (snaps.length < 2) {
+        showToast("Already at your earliest checkpoint — use Reset Everything to 0% if needed.");
+        return;
+      }
+      const prev = snaps[snaps.length - 2];
+      applyRestoredSnapshot(prev, "↩ Undid last step → " + prev.summary);
+    });
+
+    function rewindByMs(msWindow, label) {
+      const cutoff = Date.now() - msWindow;
+      const snaps = loadSnapshots();
+      let target = null;
+      for (let i = snaps.length - 1; i >= 0; i--) {
+        if (snaps[i].tsMs <= cutoff) { target = snaps[i]; break; }
+      }
+      if (!target && snaps.length > 0) target = snaps[0];
+      if (!target) { showToast("No earlier snapshot found."); return; }
+      applyRestoredSnapshot(target, "⏪ Rewound " + label + " → " + target.summary);
+    }
+
+    document.getElementById("btnResetLastHour").addEventListener("click", () => {
+      rewindByMs(60 * 60 * 1000, "last 1 hour");
+    });
+
+    document.getElementById("btnResetLastDay").addEventListener("click", () => {
+      rewindByMs(24 * 60 * 60 * 1000, "last 24 hours");
+    });
 
 
     if ("serviceWorker" in navigator && window.location.protocol === "https:") {
